@@ -1,0 +1,329 @@
+# =========================================================
+# CUSTOMER SUPPORT TICKET CLASSIFICATION SYSTEM
+# =========================================================
+
+# =========================================================
+# IMPORT LIBRARIES
+# =========================================================
+
+import pandas as pd
+import numpy as np
+import re
+
+# NLP
+
+import nltk
+
+from nltk.corpus import stopwords
+from nltk.stem import WordNetLemmatizer
+
+# MACHINE LEARNING
+
+from sklearn.model_selection import train_test_split
+
+from sklearn.feature_extraction.text import TfidfVectorizer
+
+from sklearn.naive_bayes import MultinomialNB
+
+from sklearn.pipeline import Pipeline
+
+from sklearn.metrics import (
+    accuracy_score,
+    classification_report,
+    confusion_matrix
+)
+
+# =========================================================
+# DOWNLOAD NLTK DATA
+# =========================================================
+
+nltk.download("stopwords")
+nltk.download("wordnet")
+
+# =========================================================
+# SAMPLE DATASET
+# =========================================================
+
+data = {
+
+    "ticket_text": [
+
+        "Internet is not working properly",
+        "Need password reset urgently",
+        "Billing amount charged twice",
+        "Application crashes during login",
+        "Unable to connect to VPN",
+        "Request for new software installation",
+        "Email service is down",
+        "Laptop screen is flickering",
+        "Payment issue in subscription",
+        "Need access to admin portal",
+        "Server outage affecting all users",
+        "Slow internet connection",
+        "Forgot account password",
+        "System overheating frequently",
+        "Refund has not been received"
+    ],
+
+    "category": [
+
+        "Technical",
+        "Account",
+        "Billing",
+        "Technical",
+        "Technical",
+        "Software",
+        "Technical",
+        "Hardware",
+        "Billing",
+        "Account",
+        "Technical",
+        "Technical",
+        "Account",
+        "Hardware",
+        "Billing"
+    ]
+}
+
+# =========================================================
+# CREATE DATAFRAME
+# =========================================================
+
+df = pd.DataFrame(data)
+
+# =========================================================
+# TEXT CLEANING FUNCTION
+# =========================================================
+
+stop_words = set(stopwords.words("english"))
+
+lemmatizer = WordNetLemmatizer()
+
+def clean_text(text):
+
+    # Convert to lowercase
+
+    text = text.lower()
+
+    # Remove special characters
+
+    text = re.sub(r"[^a-zA-Z\s]", "", text)
+
+    # Tokenization
+
+    words = text.split()
+
+    # Remove stopwords & lemmatize
+
+    words = [
+
+        lemmatizer.lemmatize(word)
+
+        for word in words
+
+        if word not in stop_words
+    ]
+
+    return " ".join(words)
+
+# =========================================================
+# APPLY CLEANING
+# =========================================================
+
+df["clean_text"] = df["ticket_text"].apply(clean_text)
+
+# =========================================================
+# PRIORITY TAGGING LOGIC
+# =========================================================
+
+def assign_priority(text):
+
+    high_keywords = [
+        "urgent",
+        "down",
+        "outage",
+        "crashes",
+        "not working"
+    ]
+
+    medium_keywords = [
+        "slow",
+        "unable",
+        "issue",
+        "problem"
+    ]
+
+    text = text.lower()
+
+    # HIGH PRIORITY
+
+    for word in high_keywords:
+
+        if word in text:
+
+            return "High"
+
+    # MEDIUM PRIORITY
+
+    for word in medium_keywords:
+
+        if word in text:
+
+            return "Medium"
+
+    # LOW PRIORITY
+
+    return "Low"
+
+# Create Priority Column
+
+df["priority"] = df["ticket_text"].apply(assign_priority)
+
+# =========================================================
+# FEATURES & TARGET
+# =========================================================
+
+X = df["clean_text"]
+
+y = df["category"]
+
+# =========================================================
+# TRAIN TEST SPLIT
+# =========================================================
+
+X_train, X_test, y_train, y_test = train_test_split(
+
+    X,
+    y,
+
+    test_size=0.2,
+
+    random_state=42
+)
+
+# =========================================================
+# MACHINE LEARNING PIPELINE
+# =========================================================
+
+model = Pipeline([
+
+    (
+        "tfidf",
+        TfidfVectorizer()
+    ),
+
+    (
+        "classifier",
+        MultinomialNB()
+    )
+])
+
+# =========================================================
+# TRAIN MODEL
+# =========================================================
+
+model.fit(X_train, y_train)
+
+# =========================================================
+# PREDICTIONS
+# =========================================================
+
+y_pred = model.predict(X_test)
+
+# =========================================================
+# MODEL EVALUATION
+# =========================================================
+
+print("\n==============================")
+print("MODEL PERFORMANCE")
+print("==============================\n")
+
+accuracy = accuracy_score(y_test, y_pred)
+
+print(f"Accuracy: {accuracy:.2f}\n")
+
+print("Classification Report:\n")
+
+print(classification_report(y_test, y_pred))
+
+print("Confusion Matrix:\n")
+
+print(confusion_matrix(y_test, y_pred))
+
+# =========================================================
+# TEST WITH NEW TICKETS
+# =========================================================
+
+new_tickets = [
+
+    "Server is down and users cannot login",
+
+    "Need refund for wrong payment",
+
+    "Please install Python software",
+
+    "Forgot my account password"
+]
+
+# Clean New Tickets
+
+cleaned_tickets = [
+
+    clean_text(ticket)
+
+    for ticket in new_tickets
+]
+
+# Predict Categories
+
+predicted_categories = model.predict(cleaned_tickets)
+
+# Predict Priorities
+
+predicted_priorities = [
+
+    assign_priority(ticket)
+
+    for ticket in new_tickets
+]
+
+# =========================================================
+# DISPLAY RESULTS
+# =========================================================
+
+print("\n==============================")
+print("NEW TICKET PREDICTIONS")
+print("==============================\n")
+
+for i in range(len(new_tickets)):
+
+    print(f"Ticket: {new_tickets[i]}")
+
+    print(
+        f"Predicted Category: "
+        f"{predicted_categories[i]}"
+    )
+
+    print(
+        f"Priority Level: "
+        f"{predicted_priorities[i]}"
+    )
+
+    print("-" * 50)
+
+# =========================================================
+# OPTIONAL: SAVE MODEL
+# =========================================================
+
+import joblib
+
+joblib.dump(
+    model,
+    "ticket_classifier_model.pkl"
+)
+
+print("\nModel saved successfully!")
+
+# =========================================================
+# END OF PROJECT
+# =========================================================
